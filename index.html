@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><title>Reservas</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#1f3864">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Reservas">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--bg:#f4f6f9;--fg:#1b2430;--card:#fff;--mut:#667386;--ac:#1f3864;--acf:#fff;--line:#dde2e9;--ok:#1e7a46;--bad:#b3261e;--warn:#8a5a00;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#10151c;--fg:#e8ecf1;--card:#1a212b;--mut:#9aa6b6;--ac:#8fb1ff;--acf:#0b1220;--line:#2b3440;--ok:#56c288;--bad:#ff8a80;--warn:#e0b34a;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#10151c;--fg:#e8ecf1;--card:#1a212b;--mut:#9aa6b6;--ac:#8fb1ff;--acf:#0b1220;--line:#2b3440;--ok:#56c288;--bad:#ff8a80;--warn:#e0b34a;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+header{padding:14px 16px 4px}h1{margin:0;font-size:20px}h2{font-size:18px;margin:8px 0}h3{font-size:15px;margin:16px 0 6px}
+nav{display:flex;gap:6px;padding:8px 12px;position:sticky;top:env(safe-area-inset-top,0px);background:var(--bg);z-index:5}
+nav button{flex:1;padding:10px 4px;border:1px solid var(--line);background:var(--card);color:var(--fg);border-radius:10px;font-size:14px}
+nav button.on{background:var(--ac);color:var(--acf);border-color:var(--ac)}
+main{padding:8px 12px 90px;max-width:720px;margin:0 auto}
+.bar{display:flex;gap:8px;margin-bottom:10px}.bar>*{flex:1}
+input,select{width:100%;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--fg);font-size:16px}
+label{display:block;font-size:13px;color:var(--mut);margin:8px 0 0}label input,label select{margin-top:4px}
+.g{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.c{background:var(--card);border:1px solid var(--line);border-left:5px solid var(--ac);border-radius:12px;padding:12px;margin-bottom:10px}
+.c.Cancelado{border-left-color:var(--bad);opacity:.75}.c.Realizado{border-left-color:var(--ok)}.c.Hoy{border-left-color:var(--warn)}
+.h{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.t{font-size:12px;color:var(--mut)}
+.b{margin-left:auto;font-size:12px;padding:2px 8px;border-radius:99px;border:1px solid currentColor}
+.b.Realizado{color:var(--ok)}.b.Cancelado{color:var(--bad)}.b.Hoy{color:var(--warn)}.b.Pendiente{color:var(--ac)}
+.n{font-weight:600;margin-top:4px}.mut{color:var(--mut);font-size:14px}.p{font-weight:600;margin-top:4px}.bad{color:var(--bad)}.warn{color:var(--warn)}
+.a{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.a button{flex:1;min-width:96px;padding:11px 8px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--fg);font-size:14px}
+.a button.pri{background:var(--ac);color:var(--acf);border-color:var(--ac)}
+.k{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}.k div{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px;font-size:13px;color:var(--mut)}.k b{display:block;font-size:22px;color:var(--fg)}
+.sc{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:13px}th,td{border-bottom:1px solid var(--line);padding:6px;text-align:left;white-space:nowrap}
+#toast{position:fixed;left:12px;right:12px;bottom:calc(16px + env(safe-area-inset-bottom,0px));background:var(--ac);color:var(--acf);padding:12px;border-radius:10px;text-align:center;display:none;z-index:9}
+.ban{background:var(--card);border:1px solid var(--warn);border-radius:12px;padding:12px;margin:10px 0}
+</style></head>
+<body>
+<header><h1>Reservas</h1></header>
+<nav><button data-v="lista">Lista</button><button data-v="form">Nuevo</button><button data-v="cierre">Cierre</button><button data-v="resp">Respaldo</button></nav>
+<main id="main"></main><div id="toast"></div>
+<script>
+const K="reservas_ep_v1",$=s=>document.querySelector(s);
+const MES=["Enero","Febrero","Marzo","Abril","Mayo","Junio","Julio","Agosto","Septiembre","Octubre","Noviembre","Diciembre"];
+const d0=new Date(),hoy=d0.getFullYear()+"-"+String(d0.getMonth()+1).padStart(2,"0")+"-"+String(d0.getDate()).padStart(2,"0");
+const K2="reservas_ep_cierres",SEED=[];
+let R=[],CL={},mes=hoy.slice(0,7),vista="lista",edit=null,q="",conf=null,pend=null,tt;
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+function migr(){R.forEach(r=>{if(r.numvuelo===undefined){const m=String(r.vuelo||"").match(/^(.*?)\s+((?:[A-Z0-9]{2}\s?)?\d{2,4})$/);if(m){r.vuelo=m[1];r.numvuelo=m[2]}else r.numvuelo=""}})}
+function load(){let v=null;try{v=JSON.parse(localStorage.getItem(K))}catch(e){}if(Array.isArray(v))R=v;else{R=SEED.map(x=>Object.assign({},x));save()}try{const c=JSON.parse(localStorage.getItem(K2));if(c&&typeof c==="object")CL=c}catch(e){}if(R.some(r=>r.numvuelo===undefined)){migr();save()}}
+function save(){try{localStorage.setItem(K,JSON.stringify(R))}catch(e){toast("No se pudo guardar en este navegador")}}
+const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const est=r=>r.cancelado?"Cancelado":r.fecha<hoy?"Realizado":r.fecha===hoy?"Hoy":"Pendiente";
+const ord=a=>a.slice().sort((x,y)=>(x.fecha+(x.hora||"99")).localeCompare(y.fecha+(y.hora||"99")));
+const mkey=r=>r.fecha.slice(0,7),mlabel=k=>MES[+k.slice(5)-1]+" "+k.slice(0,4);
+const meses=()=>[...new Set([...R.map(mkey),hoy.slice(0,7)])].sort();
+const money=n=>n==null||n===""?"—":"$"+Number(n).toLocaleString("es-MX");
+const fF=f=>f.slice(8)+"/"+f.slice(5,7),fFull=f=>f.slice(8)+"/"+f.slice(5,7)+"/"+f.slice(0,4);
+function toast(t){const e=$("#toast");e.textContent=t;e.style.display="block";clearTimeout(tt);tt=setTimeout(()=>e.style.display="none",3500)}
+function selMes(){return `<select id="mes">${meses().map(k=>`<option value="${k}"${k===mes?" selected":""}>${mlabel(k)}</option>`).join("")}</select>`}
+function card(r){const e=est(r);return `<article class="c ${e}"><div class="h"><b>${fF(r.fecha)}</b> ${esc(r.hora)} <span class="t">${esc(r.tipo)}</span><span class="b ${e}">${e}</span></div><div class="n">${esc(r.cliente)}${r.pax?" · "+esc(r.pax)+" pax":""}</div><div class="mut">${esc(r.tipo==="Llegada"?[r.vuelo,r.numvuelo].filter(Boolean).join(" "):r.origen)}</div><div>${esc(r.destino)}</div><div class="p">${money(r.mxn)}${r.usd?" / "+esc(r.usd)+" USD":""}</div>${r.notas?`<div class="mut">${esc(r.notas)}</div>`:""}<div class="a"><button data-a="ed" data-id="${r.id}">Editar</button><button data-a="ca" data-id="${r.id}">${r.cancelado?"Restaurar":"Cancelar servicio"}</button><button data-a="del" data-id="${r.id}">${conf===r.id?"¿Seguro? Toca otra vez":"Eliminar"}</button></div></article>`}
+function fillList(){const t=q.toLowerCase(),a=ord(R.filter(r=>mkey(r)===mes&&(!t||[r.cliente,r.destino,r.origen,r.vuelo,r.numvuelo].join(" ").toLowerCase().includes(t))));$("#lst").innerHTML=a.length?a.map(card).join(""):'<p class="mut">No hay servicios en este mes.</p>'}
+function cierrePend(){const m=hoy.slice(0,7),k=meses().filter(x=>x<m&&R.some(r=>mkey(r)===x)).pop();return k&&!CL[k]?k:null}
+function vLista(){const p=cierrePend(),bn=p?`<div class="ban">Ya terminó <b>${mlabel(p)}</b>. Tu lista para entregar al jefe está lista.<div class="a"><button class="pri" data-a="vc" data-id="${p}">Ver y descargar la lista</button></div></div>`:"";return bn+`<div class="bar">${selMes()}<input id="q" placeholder="Buscar cliente o destino" value="${esc(q)}"></div><div id="lst"></div>`}
+function inp(id,l,v,ex){return `<label>${l}<input id="${id}" value="${esc(v)}" ${ex||""}></label>`}
+function vForm(){const r=edit||{fecha:hoy,tipo:"Llegada"};return `<h2>${edit?"Editar servicio":"Nuevo servicio"}</h2><div class="g">${inp("f_fecha","Fecha",r.fecha,'type="date"')}${inp("f_hora","Hora",r.hora||"",'placeholder="14:30"')}<label>Servicio<select id="f_tipo"><option${r.tipo==="Llegada"?" selected":""}>Llegada</option><option${r.tipo==="Pick Up"?" selected":""}>Pick Up</option></select></label>${inp("f_pax","Pasajeros",r.pax||"")}</div>${inp("f_cliente","Cliente",r.cliente||"")}<div class="g">${inp("f_vuelo","Aerolínea (llegadas)",r.vuelo||"")}${inp("f_nv","Número de vuelo",r.numvuelo||"",'placeholder="AA1234"')}</div>${inp("f_origen","Origen (pick up)",r.origen||"")}${inp("f_destino","Destino",r.destino||"")}<div class="g">${inp("f_mxn","Pago MXN",r.mxn==null?"":r.mxn,'inputmode="decimal"')}${inp("f_usd","Pago USD",r.usd==null?"":r.usd,'inputmode="decimal"')}</div>${inp("f_notas","Notas",r.notas||"")}<div class="a"><button class="pri" data-a="sv">Guardar</button><button data-a="salir">Salir</button></div><p id="err" class="bad"></p>`}
+function resumen(k){const a=ord(R.filter(r=>mkey(r)===k)),rl=a.filter(r=>est(r)==="Realizado");return{a,real:rl.length,can:a.filter(r=>r.cancelado).length,pen:a.filter(r=>{const e=est(r);return e==="Hoy"||e==="Pendiente"}).length,mxn:rl.reduce((s,r)=>s+(Number(r.mxn)||0),0)}}
+function vCierre(){const s=resumen(mes);return `<h2>Cierre mensual</h2><div class="bar">${selMes()}</div><div class="k"><div><b>${s.real}</b>realizados</div><div><b>${s.can}</b>cancelados</div><div><b>${s.pen}</b>pendientes</div><div><b>${money(s.mxn)}</b>total MXN</div></div><p class="mut">El total suma solo los servicios realizados con monto en pesos.</p>${s.pen?`<p class="warn">Este mes aún tiene ${s.pen} servicio(s) pendiente(s). Conviene cerrarlo cuando termine.</p>`:""}<h3>Lista de ${mlabel(mes)} para entregar al jefe</h3><div class="a"><button class="pri" data-a="xl">Descargar lista (Excel)</button><button data-a="cp">Copiar tabla</button><button data-a="cl">${CL[mes]?"Mes cerrado ✓ (reabrir)":"Marcar mes como cerrado"}</button></div><h3>Servicios del mes</h3><div class="sc"><table><tr><th>Fecha</th><th>Hora</th><th>Servicio</th><th>Cliente</th><th>Pax</th><th>Destino</th><th>MXN</th><th>Estado</th></tr>${s.a.map(r=>`<tr><td>${fF(r.fecha)}</td><td>${esc(r.hora)}</td><td>${esc(r.tipo)}</td><td>${esc(r.cliente)}</td><td>${esc(r.pax)}</td><td>${esc(r.destino)}</td><td>${r.mxn==null?"—":esc(r.mxn)}</td><td>${est(r)}</td></tr>`).join("")}</table></div>`}
+function vResp(){return `<h2>Respaldo</h2><p class="mut">Los datos se guardan en este teléfono. Si se borran los datos de Chrome o se cambia de teléfono, se pierden. Descarga un respaldo al cerrar cada mes.</p><p><b>${R.length}</b> servicios guardados.</p><div class="a"><button class="pri" data-a="bk">Descargar respaldo</button></div><h3>Cargar un respaldo</h3><input type="file" id="imp" accept=".json,application/json">${pend?`<div class="ban">El archivo trae ${pend.length} servicios. Cargarlo reemplaza los ${R.length} actuales.<div class="a"><button class="pri" data-a="imok">Reemplazar</button><button data-a="imno">Cancelar</button></div></div>`:""}`}
+function render(){document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("on",b.dataset.v===vista));$("#main").innerHTML=vista==="lista"?vLista():vista==="form"?vForm():vista==="cierre"?vCierre():vResp();if(vista==="lista")fillList()}
+function go(v){vista=v;if(v!=="form")edit=null;conf=null;render();scrollTo(0,0)}
+function guardar(){const v=i=>$("#"+i).value.trim(),n=x=>x===""?null:Number(x.replace(",","."));const f=v("f_fecha");if(!f||!v("f_cliente")){$("#err").textContent="Falta la fecha o el cliente.";return}const m=n(v("f_mxn")),u=n(v("f_usd"));if(Number.isNaN(m)||Number.isNaN(u)){$("#err").textContent="Los pagos deben ser números.";return}
+const r={id:edit?edit.id:uid(),fecha:f,hora:v("f_hora"),tipo:v("f_tipo"),cliente:v("f_cliente"),pax:v("f_pax"),vuelo:v("f_vuelo"),numvuelo:v("f_nv"),origen:v("f_origen"),destino:v("f_destino"),mxn:m,usd:u,notas:v("f_notas"),cancelado:edit?!!edit.cancelado:false};
+if(edit)R=R.map(x=>x.id===edit.id?r:x);else R.push(r);save();mes=mkey(r);go("lista");toast("Servicio guardado")}
+const fila=r=>[fFull(r.fecha),r.hora,r.tipo,r.cliente,r.pax,r.vuelo,r.numvuelo||"",r.origen,r.destino,r.mxn==null?"":r.mxn,r.usd==null?"":r.usd,est(r),r.notas];
+const HEAD=["Fecha","Hora","Servicio","Cliente","Pax","Aerolínea","Número de vuelo","Origen (Pick Up)","Destino","Pago (MXN)","Pago (USD)","Estado","Notas"];
+async function guardarArchivo(name,data){try{const b=new Blob([data],{type:name.endsWith(".json")?"application/json":"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}),u=URL.createObjectURL(b),a=document.createElement("a");a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);toast("Archivo listo");return true}catch(e){toast("No se pudo descargar el archivo.");return false}}
+async function xl(){if(typeof XLSX==="undefined"){toast("No cargó el generador de Excel. Usa «Copiar tabla».");return}const s=resumen(mes),wb=XLSX.utils.book_new(),ws=XLSX.utils.aoa_to_sheet([HEAD,...s.a.map(fila)]);ws["!cols"]=[12,14,10,28,6,20,14,32,40,11,10,12,36].map(w=>({wch:w}));XLSX.utils.book_append_sheet(wb,ws,"Reservas");XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([["Mes",mlabel(mes)],["Servicios realizados",s.real],["Cancelados",s.can],["Pendientes",s.pen],["Total MXN (realizados)",s.mxn]]),"Resumen");await guardarArchivo("reservas-"+mes+".xlsx",XLSX.write(wb,{bookType:"xlsx",type:"array"}))}
+async function cp(){const t=[HEAD,...resumen(mes).a.map(fila)].map(r=>r.join("\t")).join("\n");try{await navigator.clipboard.writeText(t);toast("Tabla copiada. Pégala en Excel o WhatsApp.")}catch(e){toast("No se pudo copiar. Usa «Descargar Excel».")}}
+document.addEventListener("click",e=>{const nb=e.target.closest("nav button");if(nb){if(nb.dataset.v==="form")edit=null;go(nb.dataset.v);return}const b=e.target.closest("[data-a]");if(!b)return;const a=b.dataset.a,id=b.dataset.id,r=R.find(x=>x.id===id);
+if(a==="ed"){edit=r;vista="form";render();scrollTo(0,0)}
+else if(a==="ca"){r.cancelado=!r.cancelado;save();fillList();toast(r.cancelado?"Servicio cancelado":"Servicio restaurado")}
+else if(a==="del"){if(conf===id){R=R.filter(x=>x.id!==id);conf=null;save();toast("Servicio eliminado")}else conf=id;fillList()}
+else if(a==="sv")guardar();else if(a==="salir")go("lista");else if(a==="xl")xl();else if(a==="cp")cp();
+else if(a==="bk")guardarArchivo("respaldo-reservas-"+hoy+".json",JSON.stringify(R));
+else if(a==="imok"){R=pend;pend=null;migr();save();mes=hoy.slice(0,7);toast("Respaldo cargado");go("lista")}
+else if(a==="imno"){pend=null;render()}
+else if(a==="vc"){mes=id;go("cierre")}
+else if(a==="cl"){CL[mes]=!CL[mes];try{localStorage.setItem(K2,JSON.stringify(CL))}catch(e){}render();toast(CL[mes]?"Mes marcado como cerrado":"Mes reabierto")}});
+document.addEventListener("input",e=>{if(e.target.id==="q"){q=e.target.value;fillList()}});
+document.addEventListener("change",e=>{if(e.target.id==="mes"){mes=e.target.value;render()}
+if(e.target.id==="imp"){const f=e.target.files[0];if(!f)return;f.text().then(t=>{try{const v=JSON.parse(t);if(!Array.isArray(v)||!v.length||!v.every(x=>x&&x.fecha&&x.cliente))throw 0;pend=v.map(x=>Object.assign({id:uid()},x));render()}catch(_){toast("El archivo no es un respaldo válido")}})}});
+load();render();
+if("serviceWorker" in navigator)addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));
+</script></body></html>
